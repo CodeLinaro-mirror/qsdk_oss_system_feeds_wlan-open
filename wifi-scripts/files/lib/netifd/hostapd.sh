@@ -1999,21 +1999,49 @@ EOF
 	return 0
 }
 
+wpa_supplicant_set_htmode_disable() {
+	local htmode="$1"
+	local is_vht=0
+	local is_he=0
+	local is_eht=0
+	local is_uhr=0
+
+	case "$htmode" in
+		VHT*) is_vht=1;;
+		HE*) is_he=1;;
+		EHT*) is_eht=1;;
+		UHR*) is_uhr=1;;
+	esac
+
+	[ "$is_vht" -eq 0 ] && [ "$is_he" -eq 0 ] && [ "$is_eht" -eq 0 ] && \
+		[ "$is_uhr" -eq 0 ] && append network_data "disable_vht=1" "$N$T"
+	[ "$is_he" -eq 0 ] && [ "$is_eht" -eq 0 ] && [ "$is_uhr" -eq 0 ] && \
+		append network_data "disable_he=1" "$N$T"
+	[ "$is_eht" -eq 0 ] && [ "$is_uhr" -eq 0 ] && \
+		append network_data "disable_eht=1" "$N$T"
+	[ "$is_uhr" -eq 0 ] && append network_data "disable_uhr=1" "$N$T"
+}
 wpa_supplicant_set_fixed_freq() {
 	local freq="$1"
 	local htmode="$2"
+	local is_vht=0
 
 	append network_data "fixed_freq=1" "$N$T"
 	append network_data "frequency=$freq" "$N$T"
+
+	case "$htmode" in
+		VHT*) is_vht=1;;
+		UHR*) is_uhr=1;;
+	esac
+
 	case "$htmode" in
 		NOHT) append network_data "disable_ht=1" "$N$T";;
 		HE20|HT20|VHT20|EHT20|UHR20) append network_data "disable_ht40=1" "$N$T";;
-		HT40*|VHT40|VHT80|VHT160|HE40|HE80|HE160|UHR40|UHR80|UHR160) append network_data "ht40=1" "$N$T";;
+		HT40*|VHT40|VHT80|VHT160|HE40|HE80|HE160|UHR40|UHR80|UHR160|UHR320) append network_data "ht40=1" "$N$T";;
 	esac
-	case "$htmode" in
-		VHT*) append network_data "vht=1" "$N$T";;
-		UHR*) append network_data "uhr=1" "$N$T";;
-	esac
+
+	[ "$is_vht" -gt 0 ] && append network_data "vht=1" "$N$T"
+	[ "$is_uhr" -gt 0 ] && append network_data "uhr=1" "$N$T"
 	case "$htmode" in
 		HE80|VHT80|EHT80|UHR80) append network_data "max_oper_chwidth=1" "$N$T";;
 		HE160|VHT160|EHT160|UHR160)
@@ -2023,18 +2051,18 @@ wpa_supplicant_set_fixed_freq() {
 		EHT320|UHR320)
 			append network_data "max_oper_chwidth=9" "$N$T"
 		;;
-		*) append network_data "disable_vht=1" "$N$T";;
 	esac
+	wpa_supplicant_set_htmode_disable "$htmode"
 }
 
 wpa_supplicant_htmode_sta_max_bw() {
 	case "$1" in
-		UHR320|EHT320) echo 320;;
-		UHR160|EHT160) echo 160;;
+		EHT320) echo 320;;
+		EHT160) echo 160;;
 		*80P80) echo 160;;
-		UHR80|EHT80) echo 80;;
-		UHR40|EHT40*) echo 40;;
-		UHR20|EHT20) echo 20;;
+		EHT80)  echo 80;;
+		EHT40*|EHT40) echo 40;;
+		EHT20)  echo 20;;
 		HT40*|VHT40|VHT80|VHT160|HE40|HE80|HE160) echo 40;;
 		NOHT|HT20|VHT20|HE20) echo 20;;
 	esac
@@ -2049,7 +2077,9 @@ wpa_supplicant_add_network() {
 		local channel="$4"
 		local uplink_csa="$5"
 		local CSwOpts="$6"
-		local force_bw="$7"
+		local htmode="$7"
+		local force_bw="$8"
+		local htmode_configured="$9"
 	else
 		local freq="$2"
 		local htmode="$3"
@@ -2073,7 +2103,7 @@ wpa_supplicant_add_network() {
 		default_disabled dpp \
 		ppe_vp \
 		ssid_protection \
-		extap \
+		extap extap_max_clients \
 		scan_freq bgscan bgscan_freq \
 		sae_password_id \
 		sae_password_id_change \
@@ -2199,6 +2229,9 @@ wpa_supplicant_add_network() {
 	}
 
 	[ "$_w_mode" = "sta" ] && {
+		[ "$htmode_configured" = "1" ] && \
+			wpa_supplicant_set_htmode_disable "$htmode"
+
 		[ "$multi_ap" = 1 ] && {
 			append network_data "multi_ap_backhaul_sta=1" "$N$T"
 			append network_data "enable_4addr_mode=1" "$N$T"
@@ -2207,6 +2240,8 @@ wpa_supplicant_add_network() {
 		        }
 		}
 		[ "$extap" = "1" ] && append network_data "extap_mode=1" "$N$T"
+		[ "$extap" = "1" ] && [ "$extap_max_clients" -gt 0 ] 2>/dev/null && \
+			append network_data "extap_max_clients=$extap_max_clients" "$N$T"
 		[ "$default_disabled" = 1 ] && append network_data "disabled=1" "$N$T"
 		[ "$wds_ie" = "1" ] && append network_data "wds_ie=1" "$N$T"
 		[ "$allow_3addr_mc" = "1" ] && append network_data "allow_3addr_mc=1" "$N$T"
