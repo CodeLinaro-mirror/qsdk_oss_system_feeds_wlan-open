@@ -1,7 +1,12 @@
 PKG_DRIVERS += \
-	ath ath11k ath11k-ahb ath11k-pci ath12k carl9170 owl-loader ar5523 wil6210
+	ath ath12k carl9170 owl-loader ar5523 wil6210
+
+ifneq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),256)
+PKG_DRIVERS += ath11k ath11k-ahb ath11k-pci
+endif
 
 PKG_CONFIG_DEPENDS += \
+	CONFIG_PACKAGE_ATH12K_MEM_PROFILE_256M \
 	CONFIG_PACKAGE_ATH_DEBUG \
 	CONFIG_PACKAGE_ATH_SPECTRAL \
 	CONFIG_ATH11K_THERMAL \
@@ -15,11 +20,22 @@ ifdef CONFIG_PACKAGE_MAC80211_DEBUGFS
 	ATH11K_CFR \
 	ATH11K_SMART_ANT_ALG \
 	ATH12K_DEBUGFS \
-	ATH12K_CFR \
 	ATH12K_POWER_BOOST \
 	ATH12K_PKTLOG \
 	CARL9170_DEBUGFS \
 	WIL6210_DEBUGFS
+endif
+
+# Disable optional WLAN features for the selected minimum-memory profile.
+ATH12K_MIN_PROFILE := $(if $(filter 256,$(CONFIG_KERNEL_IPQ_MEM_PROFILE)),y)
+ifeq ($(CONFIG_TARGET_sdx85),y)
+ATH12K_MIN_PROFILE := $(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_256M)
+endif
+
+ifneq ($(ATH12K_MIN_PROFILE),y)
+ifdef CONFIG_PACKAGE_MAC80211_DEBUGFS
+  config-y += ATH12K_CFR
+endif
 endif
 
 ifdef CONFIG_PACKAGE_MAC80211_TRACING
@@ -42,13 +58,33 @@ config-$(CONFIG_TARGET_ipq54xx) += ATH12K_AHB
 config-$(call config_package,ath11k) += ATH11K ATH11K_AHB ATH11K_PCI
 config-$(call config_package,ath12k) += ATH12K
 
+ifneq ($(ATH12K_MIN_PROFILE),y)
 config-$(CONFIG_PACKAGE_kmod-ath12k) += ATH12K_SPECTRAL
 config-$(CONFIG_PACKAGE_ATH12K_SAWF) += ATH12K_SAWF
+endif
 config-$(CONFIG_PACKAGE_EXT_IPA_OFFLOAD) += EXT_IPA_OFFLOAD
 config-$(CONFIG_PACKAGE_EXT_IPA_STATS) += EXT_IPA_STATS
 config-$(CONFIG_PACKAGE_ATH12K_TEST_FW_FOR_11S_MLO) += ATH12K_TEST_FW_FOR_11S_MLO
+# SDX85 WLAN resources are independent of the IPQ package/feature policy.
+ifeq ($(CONFIG_TARGET_sdx85),y)
+config-$(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_DEFAULT) += ATH12K_MEM_PROFILE_DEFAULT
+config-$(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_512M) += ATH12K_MEM_PROFILE_512M
+config-$(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_256M) += ATH12K_MEM_PROFILE_256M
+ifndef DUMP
+ifneq ($(CONFIG_PACKAGE_kmod-ath12k),)
+ifneq ($(words $(filter y,$(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_DEFAULT) $(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_512M) $(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_256M))),1)
+$(error Select exactly one SDX85 ath12k memory profile; run make defconfig)
+endif
+endif
+endif
+else
 ifeq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),512)
 config-y += ATH12K_MEM_PROFILE_512M
+else ifeq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),256)
+config-y += ATH12K_MEM_PROFILE_256M
+else
+config-y += ATH12K_MEM_PROFILE_DEFAULT
+endif
 endif
 
 config-$(call config_package,carl9170) += CARL9170
@@ -123,10 +159,12 @@ define KernelPackage/ath11k
   URL:=https://wireless.wiki.kernel.org/en/users/drivers/ath11k
   DEPENDS+= +kmod-ath +@DRIVER_11AC_SUPPORT +@DRIVER_11AX_SUPPORT \
   +kmod-crypto-michael-mic +ATH11K_THERMAL:kmod-hwmon-core +ATH11K_THERMAL:kmod-thermal
+ifneq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),256)
   FILES:=$(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath11k/ath11k.ko \
         $(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath11k/ath11k_ahb.ko \
         $(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath11k/ath11k_pci.ko
   AUTOLOAD:=$(call AutoProbe,ath11k ath11k_ahb ath11k_pci)
+endif
 endef
 
 define KernelPackage/ath11k/description
@@ -168,8 +206,29 @@ chipsets.
 endef
 
 define KernelPackage/ath12k/config
+	choice
+		prompt "SDX85 ath12k memory profile"
+		depends on TARGET_sdx85 && PACKAGE_kmod-ath12k
+		default PACKAGE_ATH12K_MEM_PROFILE_256M
+		help
+		  Select WLAN host/firmware resources independently of the IPQ
+		  package guards. Firmware must support this profile. The 256M-Min
+		  profile disables CFR, spectral scanning and SAWF telemetry.
+		  Keep 256M as the SDX85 product default.
+
+	config PACKAGE_ATH12K_MEM_PROFILE_DEFAULT
+		bool "DEFAULT"
+
+	config PACKAGE_ATH12K_MEM_PROFILE_512M
+		bool "512M"
+
+	config PACKAGE_ATH12K_MEM_PROFILE_256M
+		bool "256M-Min (CFR, spectral scan and SAWF disabled)"
+	endchoice
+
 	config PACKAGE_ATH12K_SAWF
 		bool "SAWF and Telemetry support in ATH12K"
+		depends on !PACKAGE_ATH12K_MEM_PROFILE_256M
 		default y
 		help
 			This option enables support for SAWF and Telemetry
@@ -201,8 +260,10 @@ define KernelPackage/ath11k-ahb
   TITLE:=Qualcomm 802.11ax AHB wireless chipset support
   URL:=https://wireless.wiki.kernel.org/en/users/drivers/ath11k
   DEPENDS+= @TARGET_qualcommax +kmod-ath11k +kmod-qrtr-smd
+ifneq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),256)
   FILES:=$(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath11k/ath11k_ahb.ko
   AUTOLOAD:=$(call AutoProbe,ath11k_ahb)
+endif
 endef
 
 define KernelPackage/ath11k-ahb/description
@@ -215,8 +276,10 @@ define KernelPackage/ath11k-pci
   TITLE:=Qualcomm 802.11ax PCI wireless chipset support
   URL:=https://wireless.wiki.kernel.org/en/users/drivers/ath11k
   DEPENDS+= @PCI_SUPPORT +kmod-qrtr-mhi +kmod-ath11k
+ifneq ($(CONFIG_KERNEL_IPQ_MEM_PROFILE),256)
   FILES:=$(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath11k/ath11k_pci.ko
   AUTOLOAD:=$(call AutoProbe,ath11k_pci)
+endif
 endef
 
 define KernelPackage/ath11k-pci/description
