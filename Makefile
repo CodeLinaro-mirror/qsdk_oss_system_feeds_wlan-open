@@ -169,6 +169,12 @@ endif
 	$(INSTALL_BIN) ./files/lib/mandatory_dp_stats.sh $(1)/lib
 	$(INSTALL_BIN) ./files/lib/ds_enable.sh $(1)/lib
 	$(INSTALL_BIN) ./files/lib/apsta_mode.sh $(1)/lib
+# SDX85 selects the 256M profile through the WLAN package configuration.
+ifeq ($(CONFIG_PACKAGE_ATH12K_MEM_PROFILE_256M),y)
+	$(INSTALL_DIR) $(1)/lib/wifi/mount
+	$(INSTALL_BIN) ./files/lib/wifi/mount/umount_fw_partition.sh $(1)/lib/wifi/mount/
+	$(INSTALL_BIN) ./files/lib/wifi/mount/mount_fw_partition.sh $(1)/lib/wifi/mount/
+endif
 ifeq ($(CONFIG_KERNEL_ATHMEMDEBUG),y)
 	$(INSTALL_BIN) ./files/lib/memleak_check.sh $(1)/lib
 endif
