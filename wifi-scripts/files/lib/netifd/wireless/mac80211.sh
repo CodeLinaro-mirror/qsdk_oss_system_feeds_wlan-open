@@ -3651,7 +3651,7 @@ drv_mac80211_setup() {
 	if mac80211_is_last_enabled_radio && [ "$is_repeater" = "1" ]; then
 		config_get rptr_mgr_mode mac80211 rptr_mgr_mode 1
 		config_get athnewind mac80211 athnewind 0
-		if [ "$athnewind" -eq 1 ] || [ "$rptr_mgr_mode" -eq 2 ]; then
+		if [ "$rptr_mgr_mode" -eq 2 ]; then
 			if ! pgrep -x rptr-mgr >/dev/null 2>&1; then
 				sh /lib/wifi/rptr_mgr.sh $is_skip_cac $rptr_mgr_mode $athnewind
 				rptr-mgr > /dev/console 2>&1 &
