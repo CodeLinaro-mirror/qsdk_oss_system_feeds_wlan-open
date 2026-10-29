@@ -233,6 +233,7 @@ use_ru_puncture_dfs=
 npca_primary_channel=
 npca_punct_bitmap=
 npca_enable=
+npca_support=
 he_su_beamformer=
 he_su_beamformee=
 he_mu_beamformer=
@@ -436,6 +437,7 @@ ubus_call() {
 		npca_primary_channel \
 		npca_punct_bitmap \
 		npca_enable \
+		npca_support \
 		ccfs \
 		multiple_bssid \
 		mbssid_group_size \
@@ -837,7 +839,7 @@ mac80211_hostapd_setup_base() {
 	json_get_vars disable_eml_cap skip_uhr_extn_in_bcn skip_uhr_extn_in_probe_resp skip_uhr_extn_in_rnr discard_6g_awgn_event ccfs atfstrictsched bss_load_update_period chan_util_avg_period downgrade_320mhz_opclass use_driver_vendor_addr skip_cac dcs_enable obss_snr_threshold obss_rx_snr_threshold ignorecac dcs_bw_reduction_ctrl rpt_max_phy enable_link_id mld_link_id
 	json_get_vars elr_tx elr_rx
 	json_get_vars qacs_enable acs_rank_en acs_6g_only_psc acs_wradar acsmin_dwell acsmax_dwell acs_dwelltime acs_dbgtrace acs_txpwr_opt acs_periodic_interval acs_pcac_only acs_block_chan_list dcs_channel_penalty acs_pri_sec20_penalty
-	json_get_vars npca_primary_channel npca_punct_bitmap npca_enable
+	json_get_vars npca_primary_channel npca_punct_bitmap npca_enable npca_support
 	json_get_vars cbs_enable cbs_resttime cbs_retrigger_time cbs_dwellrest cbs_waittime cbs_dwellsplit cbs_totaldwell cbs_csa_enable punc_eirp_thres_6ghz acs_enable_bw_downgrade
 	json_get_vars disable_auto_mbssid_tx_bss
 
@@ -1385,6 +1387,7 @@ mac80211_hostapd_setup_base() {
 
 		if [ "$enable_bn" != "0" ]; then
 			append base_cfg "ieee80211bn=1" "$N"
+			[ -n "$npca_support" ] && append base_cfg "npca_support=$npca_support" "$N"
 			[ -n "$npca_primary_channel" ] && append base_cfg "npca_primary_channel=$npca_primary_channel" "$N"
 			[ -n "$npca_punct_bitmap" ] && append base_cfg "npca_punct_bitmap=$npca_punct_bitmap" "$N"
 			[ -n "$npca_enable" ] && append base_cfg "npca_enable=$npca_enable" "$N"
