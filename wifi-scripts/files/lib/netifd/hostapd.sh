@@ -552,16 +552,16 @@ hostapd_common_add_bss_config() {
 		wmm_ac_vo_aifs wmm_ac_vo_cwmin wmm_ac_vo_cwmax \
 		wmm_ac_vo_txop_limit wmm_ac_vo_acm
 
-	# tx_queue_dataX params + noack for all ACs (0..3)
+	# tx_queue_dataX params for all ACs (0..3)
 	config_add_int \
 		tx_queue_data0_aifs tx_queue_data0_cwmin tx_queue_data0_cwmax \
-		tx_queue_data0_burst tx_queue_data0_acm tx_queue_data0_noack \
+		tx_queue_data0_burst tx_queue_data0_acm \
 		tx_queue_data1_aifs tx_queue_data1_cwmin tx_queue_data1_cwmax \
-		tx_queue_data1_burst tx_queue_data1_acm tx_queue_data1_noack \
+		tx_queue_data1_burst tx_queue_data1_acm \
 		tx_queue_data2_aifs tx_queue_data2_cwmin tx_queue_data2_cwmax \
-		tx_queue_data2_burst tx_queue_data2_acm tx_queue_data2_noack \
+		tx_queue_data2_burst tx_queue_data2_acm \
 		tx_queue_data3_aifs tx_queue_data3_cwmin tx_queue_data3_cwmax \
-		tx_queue_data3_burst tx_queue_data3_acm tx_queue_data3_noack
+		tx_queue_data3_burst tx_queue_data3_acm
 
 	config_add_int wps_cred_add_sae
 	config_add_string scan_freq bgscan bgscan_freq
@@ -788,13 +788,13 @@ hostapd_set_bss_options() {
 		wmm_ac_vo_aifs wmm_ac_vo_cwmin wmm_ac_vo_cwmax \
 		wmm_ac_vo_txop_limit wmm_ac_vo_acm \
 		tx_queue_data0_aifs tx_queue_data0_cwmin tx_queue_data0_cwmax \
-		tx_queue_data0_burst tx_queue_data0_acm tx_queue_data0_noack \
+		tx_queue_data0_burst tx_queue_data0_acm \
 		tx_queue_data1_aifs tx_queue_data1_cwmin tx_queue_data1_cwmax \
-		tx_queue_data1_burst tx_queue_data1_acm tx_queue_data1_noack \
+		tx_queue_data1_burst tx_queue_data1_acm \
 		tx_queue_data2_aifs tx_queue_data2_cwmin tx_queue_data2_cwmax \
-		tx_queue_data2_burst tx_queue_data2_acm tx_queue_data2_noack \
+		tx_queue_data2_burst tx_queue_data2_acm \
 		tx_queue_data3_aifs tx_queue_data3_cwmin tx_queue_data3_cwmax \
-		tx_queue_data3_burst tx_queue_data3_acm tx_queue_data3_noack \
+		tx_queue_data3_burst tx_queue_data3_acm \
 		control_frame_prot max_cip_padding_delay \
 		rssi_reject_assoc_rssi rssi_reject_assoc_timeout rssi_deauth_grace_samples \
 		dcs_random_chan_bitmap dcs_bw_reduction_ctrl \
@@ -1534,34 +1534,30 @@ hostapd_set_bss_options() {
 	set_default wmm_ac_vo_txop_limit 47
 	set_default wmm_ac_vo_acm        0
 
-# TX queue defaults (including acm / noack)
+# TX queue defaults (including acm)
 	set_default tx_queue_data0_aifs   1
 	set_default tx_queue_data0_cwmin  3
 	set_default tx_queue_data0_cwmax  7
 	set_default tx_queue_data0_burst  1.5
 	set_default tx_queue_data0_acm    0
-	set_default tx_queue_data0_noack  0
 
 	set_default tx_queue_data1_aifs   1
 	set_default tx_queue_data1_cwmin  7
 	set_default tx_queue_data1_cwmax  15
 	set_default tx_queue_data1_burst  3.0
 	set_default tx_queue_data1_acm    0
-	set_default tx_queue_data1_noack  0
 
 	set_default tx_queue_data2_aifs   3
 	set_default tx_queue_data2_cwmin  15
 	set_default tx_queue_data2_cwmax  63
 	set_default tx_queue_data2_burst  0
 	set_default tx_queue_data2_acm    0
-	set_default tx_queue_data2_noack  0
 
 	set_default tx_queue_data3_aifs   7
 	set_default tx_queue_data3_cwmin  15
 	set_default tx_queue_data3_cwmax  1023
 	set_default tx_queue_data3_burst  0
 	set_default tx_queue_data3_acm    0
-	set_default tx_queue_data3_noack  0
 
 	[ -n "$iw_bss_priority" ] && append bss_conf "bss_priority=$iw_bss_priority" "$N"
 	[ -n "$iw_bss_priority_status" ] && append bss_conf "bss_priority_status=$iw_bss_priority_status" "$N"
@@ -1596,28 +1592,24 @@ hostapd_set_bss_options() {
 	[ -n "$tx_queue_data0_cwmax" ]      && append bss_conf "tx_queue_data0_cwmax=$tx_queue_data0_cwmax" "$N"
 	[ -n "$tx_queue_data0_burst" ] 	    && append bss_conf "tx_queue_data0_burst=$tx_queue_data0_burst" "$N"
 	[ -n "$tx_queue_data0_acm" ]        && append bss_conf "tx_queue_data0_acm=$tx_queue_data0_acm" "$N"
-	[ -n "$tx_queue_data0_noack" ]      && append bss_conf "tx_queue_data0_noack=$tx_queue_data0_noack" "$N"
 
 	[ -n "$tx_queue_data1_aifs" ]       && append bss_conf "tx_queue_data1_aifs=$tx_queue_data1_aifs" "$N"
 	[ -n "$tx_queue_data1_cwmin" ]      && append bss_conf "tx_queue_data1_cwmin=$tx_queue_data1_cwmin" "$N"
 	[ -n "$tx_queue_data1_cwmax" ]      && append bss_conf "tx_queue_data1_cwmax=$tx_queue_data1_cwmax" "$N"
 	[ -n "$tx_queue_data1_burst" ]	    && append bss_conf "tx_queue_data1_burst=$tx_queue_data1_burst" "$N"
 	[ -n "$tx_queue_data1_acm" ]        && append bss_conf "tx_queue_data1_acm=$tx_queue_data1_acm" "$N"
-	[ -n "$tx_queue_data1_noack" ]      && append bss_conf "tx_queue_data1_noack=$tx_queue_data1_noack" "$N"
 
 	[ -n "$tx_queue_data2_aifs" ]       && append bss_conf "tx_queue_data2_aifs=$tx_queue_data2_aifs" "$N"
 	[ -n "$tx_queue_data2_cwmin" ]      && append bss_conf "tx_queue_data2_cwmin=$tx_queue_data2_cwmin" "$N"
 	[ -n "$tx_queue_data2_cwmax" ]      && append bss_conf "tx_queue_data2_cwmax=$tx_queue_data2_cwmax" "$N"
 	[ -n "$tx_queue_data2_burst" ]      && append bss_conf "tx_queue_data2_burst=$tx_queue_data2_burst" "$N"
 	[ -n "$tx_queue_data2_acm" ]        && append bss_conf "tx_queue_data2_acm=$tx_queue_data2_acm" "$N"
-	[ -n "$tx_queue_data2_noack" ]      && append bss_conf "tx_queue_data2_noack=$tx_queue_data2_noack" "$N"
 
 	[ -n "$tx_queue_data3_aifs" ]       && append bss_conf "tx_queue_data3_aifs=$tx_queue_data3_aifs" "$N"
 	[ -n "$tx_queue_data3_cwmin" ]      && append bss_conf "tx_queue_data3_cwmin=$tx_queue_data3_cwmin" "$N"
 	[ -n "$tx_queue_data3_cwmax" ]      && append bss_conf "tx_queue_data3_cwmax=$tx_queue_data3_cwmax" "$N"
 	[ -n "$tx_queue_data3_burst" ]      && append bss_conf "tx_queue_data3_burst=$tx_queue_data3_burst" "$N"
 	[ -n "$tx_queue_data3_acm" ]        && append bss_conf "tx_queue_data3_acm=$tx_queue_data3_acm" "$N"
-	[ -n "$tx_queue_data3_noack" ]      && append bss_conf "tx_queue_data3_noack=$tx_queue_data3_noack" "$N"
 
 	local hs20 disable_dgaf osen anqp_domain_id hs20_deauth_req_timeout \
 		osu_ssid hs20_wan_metrics hs20_operating_class hs20_t_c_filename hs20_t_c_timestamp \
