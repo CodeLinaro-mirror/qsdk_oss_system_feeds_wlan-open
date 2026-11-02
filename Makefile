@@ -215,6 +215,13 @@ endif
 	$(INSTALL_CONF) ./files/ini/*.ini $(1)/ini/
 	$(INSTALL_CONF) ./files/ini/internal/*.ini $(1)/ini/internal/
 ifeq (y, $(filter y, $(CONFIG_TARGET_echo) $(CONFIG_TARGET_sdx85)))
+	$(INSTALL_DIR) $(1)/lib/firmware
+	$(INSTALL_DIR) $(1)/lib/firmware/internal
+	$(foreach f,$(notdir $(wildcard ./files/ini/*.ini)), \
+		ln -sfn /ini/$(f) $(1)/lib/firmware/$(f);)
+
+	$(foreach f,$(notdir $(wildcard ./files/ini/internal/*.ini)), \
+		ln -sfn /ini/internal/$(f) $(1)/lib/firmware/internal/$(f);)
 	$(INSTALL_DIR) $(1)/lib/modules/$(UNAME_VERSION)
 	$(SIGN_KEY) $(PKG_BUILD_DIR)/compat/compat.ko
 	$(SIGN_KEY) $(PKG_BUILD_DIR)/net/wireless/cfg80211.ko
