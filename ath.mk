@@ -209,12 +209,13 @@ define KernelPackage/ath12k/config
 	choice
 		prompt "SDX85 ath12k memory profile"
 		depends on TARGET_sdx85 && PACKAGE_kmod-ath12k
-		default PACKAGE_ATH12K_MEM_PROFILE_256M
+		default PACKAGE_ATH12K_MEM_PROFILE_DEFAULT
 		help
 		  Select WLAN host/firmware resources independently of the IPQ
 		  package guards. Firmware must support this profile. The 256M-Min
 		  profile disables CFR, spectral scanning and SAWF telemetry.
-		  Keep 256M as the SDX85 product default.
+		  Default to normal 2-GB DDR operation (firmware memory mode 0).
+		  Select reduced-memory profiles explicitly.
 
 	config PACKAGE_ATH12K_MEM_PROFILE_DEFAULT
 		bool "DEFAULT"
