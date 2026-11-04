@@ -71,6 +71,8 @@ endif
 
 PKG_CONFIG_DEPENDS:= \
 	CONFIG_PACKAGE_kmod-mac80211 \
+	CONFIG_PACKAGE_kmod-cfg80211-noextns \
+	CONFIG_PACKAGE_kmod-mac80211-noextns \
 	CONFIG_PACKAGE_CFG80211_TESTMODE \
 	CONFIG_PACKAGE_MAC80211_MESSAGE_TRACING \
 	CONFIG_PACKAGE_MAC80211_DEBUGFS \
@@ -115,9 +117,11 @@ config-y:= \
 	WLAN_VENDOR_RSI \
 
 config-$(call config_package,cfg80211,$(ALL_VARIANTS)) += CFG80211
+config-$(call config_package,cfg80211-noextns,noextns) += CFG80211
 config-$(CONFIG_PACKAGE_CFG80211_TESTMODE) += NL80211_TESTMODE
 
 config-$(call config_package,mac80211,$(ALL_VARIANTS)) += MAC80211
+config-$(call config_package,mac80211-noextns,noextns) += MAC80211
 config-$(CONFIG_PACKAGE_MAC80211_MESH) += MAC80211_MESH
 config-$(CONFIG_PACKAGE_kmod-mac80211) += MAC80211_DEBUG_MENU MAC80211_STA_DEBUG MAC80211_MLME_DEBUG
 include ath.mk
@@ -137,6 +141,23 @@ define KernelPackage/cfg80211
 ifeq ($(CONFIG_PACKAGE_ATHDEBUG),y)
   FILES+= $(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath12k/ath_debug/ath_debug.ko
 endif
+endef
+
+define KernelPackage/cfg80211-noextns
+  $(call KernelPackage/mac80211/Default)
+  TITLE:=cfg80211 - wireless configuration API (no QCN extn)
+  STAGING_SKIP:=$(if $(filter m,$(CONFIG_PACKAGE_kmod-cfg80211-noextns)),y)
+  DEPENDS+= +iw-full +iwinfo +!USE_PRPLMESH_WHM:wifi-scripts +wireless-regdb +USE_RFKILL:kmod-rfkill
+  DEPENDS+= +PACKAGE_kmod-qca-debug-uio:kmod-qca-debug-uio
+  ABI_VERSION:=$(PKG_VERSION)-$(PKG_RELEASE)
+  FILES:= \
+       $(PKG_BUILD_DIR)/compat/compat.ko \
+       $(PKG_BUILD_DIR)/net/wireless/cfg80211.ko
+ifeq ($(CONFIG_PACKAGE_ATHDEBUG),y)
+  FILES+= $(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath12k/ath_debug/ath_debug.ko
+endif
+  VARIANT:=noextns
+  DEFAULT:=m if PACKAGE_kmod-cfg80211
 endef
 
 define Package/ath-legacy-wifi-scripts
@@ -236,7 +257,7 @@ cfg80211 is the Linux wireless LAN (802.11) configuration API.
 endef
 
 define KernelPackage/cfg80211/config
-  if PACKAGE_kmod-cfg80211
+  if PACKAGE_kmod-cfg80211 || PACKAGE_kmod-cfg80211-noextns
 
 	config PACKAGE_CFG80211_TESTMODE
 		bool "Enable testmode command support"
@@ -247,6 +268,10 @@ define KernelPackage/cfg80211/config
 
   endif
 endef
+
+KernelPackage/cfg80211-noextns/config = $(KernelPackage/cfg80211/config)
+KernelPackage/cfg80211-noextns/install = $(KernelPackage/cfg80211/install)
+KernelPackage/cfg80211-noextns/description = $(KernelPackage/cfg80211/description)
 
 define KernelPackage/mac80211
   $(call KernelPackage/mac80211/Default)
@@ -272,8 +297,33 @@ endif
   MENU:=1
 endef
 
+define KernelPackage/mac80211-noextns
+  $(call KernelPackage/mac80211/Default)
+  TITLE:=Linux 802.11 Wireless Networking Stack (no QCN extn)
+  STAGING_SKIP:=$(if $(filter m,$(CONFIG_PACKAGE_kmod-mac80211-noextns)),y)
+  # +kmod-crypto-cmac is a runtime only dependency of net/mac80211/aes_cmac.c
+ifeq (y, $(filter y, $(CONFIG_TARGET_echo) $(CONFIG_TARGET_sdx85)))
+  DEPENDS+= +kmod-cfg80211-noextns +kmod-crypto-cmac +kmod-crypto-ccm +kmod-crypto-gcm +hostapd-common
+else
+  DEPENDS+= +kmod-cfg80211-noextns +kmod-crypto-cmac +kmod-crypto-ccm +kmod-crypto-gcm +hostapd-common \
+       +kmod-qca-nss-ppe \
+       +kmod-qca-nss-ppe-vp \
+       +kmod-qca-nss-ppe-ds \
+       +kmod-qca-nss-wifi-plugins
+endif
+  KCONFIG:=\
+       CONFIG_AVERAGE=y \
+       CONFIG_QCOM_RPROC_DISABLE_MPD_SUPPORT=y
+
+  FILES:= $(PKG_BUILD_DIR)/net/mac80211/mac80211.ko
+  ABI_VERSION:=$(PKG_VERSION)-$(PKG_RELEASE)
+  MENU:=1
+  VARIANT:=noextns
+  DEFAULT:=m if PACKAGE_kmod-mac80211
+endef
+
 define KernelPackage/mac80211/config
-  if PACKAGE_kmod-mac80211
+  if PACKAGE_kmod-mac80211 || PACKAGE_kmod-mac80211-noextns
 
         if PACKAGE_kmod-qca-nss-ppe-vp
 	   config PACKAGE_MAC80211_PPE_SUPPORT
@@ -351,6 +401,10 @@ define KernelPackage/mac80211/config
 
   endif
 endef
+
+KernelPackage/mac80211-noextns/config = $(KernelPackage/mac80211/config)
+KernelPackage/mac80211-noextns/install = $(KernelPackage/mac80211/install)
+KernelPackage/mac80211-noextns/description = $(KernelPackage/mac80211/description)
 
 define KernelPackage/mac80211/description
 Generic IEEE 802.11 Networking Stack (mac80211)
@@ -577,7 +631,7 @@ endif
 
 endef
 
-ifneq ($(CONFIG_PACKAGE_kmod-cfg80211),)
+ifneq ($(CONFIG_PACKAGE_kmod-cfg80211)$(CONFIG_PACKAGE_kmod-cfg80211-noextns),)
  define Build/Compile/kmod
 	rm -rf $(PKG_BUILD_DIR)/modules
 ifeq ($(CONFIG_TARGET_sdx85),y)
@@ -735,6 +789,8 @@ endif
 $(eval $(foreach drv,$(PKG_DRIVERS),$(call KernelPackage,$(drv))))
 ifneq ($(CONFIG_TARGET_sdx85),y)
 $(eval $(call KernelPackage,cfg80211))
+$(eval $(call KernelPackage,cfg80211-noextns))
 $(eval $(call KernelPackage,mac80211))
+$(eval $(call KernelPackage,mac80211-noextns))
 endif
 $(eval $(call BuildPackage,ath-legacy-wifi-scripts))

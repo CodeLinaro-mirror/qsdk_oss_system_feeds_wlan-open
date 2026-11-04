@@ -1438,14 +1438,14 @@ mac80211_hostapd_setup_base() {
 	[ -n "$disable_csa_dfs" ] && append base_cfg "disable_csa_dfs=$disable_csa_dfs" "$N"
 	[ -n "$uplink_csa" ] && append base_cfg "uplink_csa=$uplink_csa" "$N"
 	[ -n "$CSwOpts" ] && append base_cfg "CSwOpts=$CSwOpts" "$N"
-	config_get disable_bootup_cac_feature mac80211 disable_bootup_cac_feature 0
+	config_get disable_bootup_cac_feature mac80211 disable_bootup_cac_feature
 	[ -n "$disable_bootup_cac_feature" ] && append base_cfg "disable_bootup_cac_feature=$disable_bootup_cac_feature" "$N"
 	[ -n "$discard_6g_awgn_event" ] && append base_cfg "discard_6g_awgn_event=$discard_6g_awgn_event" "$N"
 	[ -n "$atfstrictsched" ] && append base_cfg "atfstrictsched=$atfstrictsched" "$N"
 	[ -n "$downgrade_320mhz_opclass" ] && append base_cfg "downgrade_320mhz_opclass=$downgrade_320mhz_opclass" "$N"
 	[ "$use_driver_vendor_addr" = "1" ] && append base_cfg "use_driver_vendor_addr=1" "$N"
 	[ "$rpt_max_phy" = "1" ] && append base_cfg "rpt_max_phy=1" "$N"
-	config_get athnewind mac80211 athnewind 0
+	config_get athnewind mac80211 athnewind
 	[ -n "$athnewind" ] && append base_cfg "athnewind=$athnewind" "$N"
 
 	config_get same_ssid_disable mac80211 same_ssid_disable
@@ -3544,7 +3544,6 @@ drv_mac80211_setup() {
 	for_each_interface "ap" mac80211_check_ap
 
 	[ -f "$hostapd_conf_file" ] && mv "$hostapd_conf_file" "$hostapd_conf_file.prev"
-	[ "$is_repeater" -ne "1" ] && config_set mac80211 athnewind 0
 
 	for_each_interface "ap" mac80211_check_oce_ap
 	for_each_interface "sta adhoc mesh" mac80211_set_noscan

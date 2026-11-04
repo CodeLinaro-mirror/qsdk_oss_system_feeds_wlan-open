@@ -213,6 +213,7 @@ endef
 define KernelPackage/ath12k-noextns
   $(call KernelPackage/mac80211/Default)
   TITLE:=QTI 802.11be wireless cards support (no QCN extn)
+  STAGING_SKIP:=$(if $(filter m,$(CONFIG_PACKAGE_kmod-ath12k-noextns)),y)
   URL:=https://wireless.wiki.kernel.org/en/users/drivers/ath12k
 ifeq ($(CONFIG_PACKAGE_EXT_IPA_OFFLOAD),y)
   DEPENDS+= +kmod-ath +@DRIVER_11N_SUPPORT +@DRIVER_11W_SUPPORT +@DRIVER_11AC_SUPPORT +@DRIVER_11AX_SUPPORT +kmod-dataipa
