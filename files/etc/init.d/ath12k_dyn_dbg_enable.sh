@@ -22,12 +22,16 @@ STOP=94
 boot()
 {
 	# Add path so ini framework will read the files from the /ini folder
-	if ! echo -n "/ini" > /sys/module/firmware_class/parameters/path; then
-		echo "Failed to set path for ini framework" > /dev/console
+	board_name=$(cat /tmp/sysinfo/board_name)
+
+	if [[ "$board_name" != *"echo"* && "$board_name" != *"sdx"* ]]; then
+		if ! echo -n "/ini" > /sys/module/firmware_class/parameters/path; then
+			echo "Failed to set path for ini framework" > /dev/console
+		fi
 	fi
 
 	update_ath12k_module_parameters
-	board_name=$(cat /tmp/sysinfo/board_name)
+
 	case "$board_name" in
 		ap-sdxkova*)
 			create_caldata
