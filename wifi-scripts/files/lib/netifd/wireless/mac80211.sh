@@ -384,7 +384,7 @@ ubus_call() {
 		config_add_boolean use_driver_vendor_addr
 		config_add_boolean noscan ht_coex acs_exclude_dfs background_radar bgcac_en dfs_bw_reduce_en dfs_chan_recovery rpt_max_phy acs_2g_scan_all
 		config_add_int rcac_freq
-		config_add_boolean disable_auto_mbssid_tx_bss
+		config_add_boolean disable_auto_mbssid_tx_bss enable_mbssid_split_profile
 	# ACS behavior tuning
 	config_add_int acs_retry_interval acs_retry_count acs_periodic_interval acs_pcac_only acs_pri_sec20_penalty
 	config_add_array ht_capab
@@ -486,6 +486,7 @@ ubus_call() {
 		skip_cac \
 		rptr_allow_chan_sw \
 		uplink_csa \
+		enable_mbssid_split_profile \
 		force_bw
 	config_add_string CSwOpts acs_block_chan_list
 	config_add_int cac_timeout bgcac_timeout
@@ -845,6 +846,7 @@ mac80211_hostapd_setup_base() {
 	json_get_vars npca_primary_channel npca_punct_bitmap npca_enable npca_support npca_moplen
 	json_get_vars cbs_enable cbs_resttime cbs_retrigger_time cbs_dwellrest cbs_waittime cbs_dwellsplit cbs_totaldwell cbs_csa_enable punc_eirp_thres_6ghz acs_enable_bw_downgrade
 	json_get_vars disable_auto_mbssid_tx_bss
+	json_get_vars enable_mbssid_split_profile
 
 	# Optional user override for HT40 capability string
 	json_get_vars ht40
@@ -1416,6 +1418,9 @@ mac80211_hostapd_setup_base() {
 
 			if [ "$multiple_bssid" == "3" ]; then
 				append base_cfg "mbssid_group_size=$mbssid_group_size" "$N"
+				if [ -n "$enable_mbssid_split_profile" ]; then
+					append base_cfg "enable_mbssid_split_profile=$enable_mbssid_split_profile" "$N"
+				fi
 			fi
 
 			if [ -n "$disable_auto_mbssid_tx_bss" ]; then
