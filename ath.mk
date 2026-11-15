@@ -209,6 +209,7 @@ define KernelPackage/ath12k/config
 	choice
 		prompt "SDX85 ath12k memory profile"
 		depends on TARGET_sdx85 && PACKAGE_kmod-ath12k
+		default PACKAGE_ATH12K_MEM_PROFILE_256M if TARGET_sdx85_cpe-min
 		default PACKAGE_ATH12K_MEM_PROFILE_DEFAULT
 		help
 		  Select WLAN host/firmware resources independently of the IPQ
