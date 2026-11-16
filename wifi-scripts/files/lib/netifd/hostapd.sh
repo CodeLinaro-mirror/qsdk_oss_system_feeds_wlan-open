@@ -1898,26 +1898,44 @@ hostapd_set_log_options() {
 	return 0
 }
 
+hostapd_dpp_start_monitor() {
+	local monitor_iface="$1"
+	local existing_pid=
+
+	# A monitor is already attached to this iface; leave it running
+	# rather than stacking a duplicate on reconfig/restart.
+	existing_pid=$(pgrep -f "hostapd_cli -i $monitor_iface .*dpp-hostapd-event-update")
+	if [ -n "$existing_pid" ]; then
+		return 0
+	fi
+	/usr/sbin/hostapd_cli -i "$monitor_iface" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+}
+
 hostapd_dpp_action() {
 	local ifnames="$1"
 	local iface_name=
 	local current_ifaces=
 	local ifname_iter=
-	local script_started=0
+	local script_started=
 
 	for iface_name in $ifnames
 	do
+		# Reset per interface: an MLD iface sets this when its links
+		# are found; a following non-MLD iface still needs the fallback.
+		script_started=0
 		current_ifaces=$(/usr/sbin/hostapd_cli -i $iface_name interface)
 		for ifname_iter in $current_ifaces
 		do
+			# Each MLD link BSS has its own ctrl socket and emits DPP
+			# events only there, so a monitor is needed on every link.
 			if [[ "$ifname_iter" == *"$iface_name"_link* ]]; then
-				/usr/sbin/hostapd_cli -i "$ifname_iter" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+				hostapd_dpp_start_monitor "$ifname_iter"
 				script_started=1
 			fi
 		done
 
 		if [ $script_started -ne 1 ]; then
-			/usr/sbin/hostapd_cli -i "$iface_name" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+			hostapd_dpp_start_monitor "$iface_name"
 		fi
 	done
 }
