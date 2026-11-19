@@ -567,6 +567,7 @@ drv_mac80211_init_iface_config() {
 	config_add_int uhr_post_notification_interval
 	config_add_boolean skip_uhr_extn_in_rnr
 	config_add_boolean elr_tx elr_rx
+	config_add_boolean 2xldpc_tx 2xldpc_rx
 
 	#monitor
 	config_add_string monitor_flags
@@ -1687,6 +1688,9 @@ mac80211_hostapd_setup_bss() {
 	json_get_var _elr_rx elr_rx
 	_elr_tx="${_elr_tx:-$elr_tx}"
 	_elr_rx="${_elr_rx:-$elr_rx}"
+	local _2xldpc_tx _2xldpc_rx
+	json_get_var _2xldpc_tx 2xldpc_tx
+	json_get_var _2xldpc_rx 2xldpc_rx
 	json_get_vars smd_ap smd_identifier smd_timeout smd_dl_data smd_max_peer_apmlds smd_type smd_dl_drain_time
 	json_for_each_item append_smd_partner smd_partner
 	json_get_vars vht_mcs_10_11_supp vht_mcs_10_11_nq2q_peer_supp he_400ns_sgi_supp he_2xltf_160_80p80_supp vht_11ng
@@ -1849,6 +1853,14 @@ mac80211_hostapd_setup_bss() {
 			case "$uhr_post_notification_interval" in
 				[0-7]) append hostapd_cfg "uhr_post_notification_interval=$uhr_post_notification_interval" "$N" ;;
 			esac
+			[ -n "$_elr_tx" ] && \
+				append hostapd_cfg "bss_uhr_elr_tx=$_elr_tx" "$N"
+			[ -n "$_elr_rx" ] && \
+				append hostapd_cfg "bss_uhr_elr_rx=$_elr_rx" "$N"
+			[ -n "$_2xldpc_tx" ] && \
+				append hostapd_cfg "bss_uhr_2xldpc_tx=$_2xldpc_tx" "$N"
+			[ -n "$_2xldpc_rx" ] && \
+				append hostapd_cfg "bss_uhr_2xldpc_rx=$_2xldpc_rx" "$N"
 		;;
 		esac
 
@@ -1865,11 +1877,6 @@ mac80211_hostapd_setup_bss() {
 			append hostapd_cfg "skip_uhr_extn_in_probe_resp=$_probe" "$N"
 		[ -n "$_rnr" ] && \
 			append hostapd_cfg "skip_uhr_extn_in_rnr=$_rnr" "$N"
-		[ -n "$_elr_tx" ] && \
-			append hostapd_cfg "bss_uhr_elr_tx=$_elr_tx" "$N"
-		[ -n "$_elr_rx" ] && \
-			append hostapd_cfg "bss_uhr_elr_rx=$_elr_rx" "$N"
-
 		if [ -n "$mld" ]; then
 			config_get mld_macaddr "$mld" mld_macaddr
 			[ -n "$mld_macaddr" ] && append hostapd_cfg "mld_addr=$mld_macaddr" "$N"
