@@ -501,7 +501,7 @@ ubus_call() {
 drv_mac80211_init_iface_config() {
 	hostapd_common_add_bss_config
 
-	config_add_string 'macaddr:macaddr' ifname mld
+	config_add_string 'macaddr:macaddr' ifname mld htmode
 
 	config_add_boolean wds powersave enable
 	config_add_string wds_bridge mld
@@ -3011,6 +3011,8 @@ wpa_supplicant_start() {
 
 mac80211_setup_supplicant() {
 	local enable=$1
+	local supp_htmode="${2:-$htmode}"
+	local supp_htmode_configured="${3:-0}"
 	local add_sp=0
 	local fetched_CSwOpts
 
@@ -3027,7 +3029,9 @@ mac80211_setup_supplicant() {
 	[ "$auto_channel" -gt 0 ] && channel=0
 
 	if [ "$mode" = "sta" ]; then
-		wpa_supplicant_add_network "$ifname" "$athnewind" "$rptr_mgr_mode" "$channel" "$is_uplink_csa" "$CSwOpts" "$force_bw"
+		wpa_supplicant_add_network "$ifname" "$athnewind" "$rptr_mgr_mode" \
+			"$channel" "$is_uplink_csa" "$CSwOpts" "$supp_htmode" \
+			"$force_bw" "$supp_htmode_configured"
 	else
 		wpa_supplicant_add_network "$ifname" "$freq" "$htmode" "$hostapd_noscan" "$ru_punct_bitmap" "$disable_csa_dfs" "$ccfs"
 	fi
@@ -3082,6 +3086,16 @@ mac80211_setup_vif() {
 			fi
 		;;
 		sta)
+			local sta_htmode=""
+			local sta_htmode_configured=0
+
+			json_get_var sta_htmode htmode
+			if [ -n "$sta_htmode" ]; then
+				sta_htmode_configured=1
+			else
+				sta_htmode="$htmode"
+			fi
+
 			if [ -n "$mld" ]; then
 				for value in $_sta_radios
 				do
@@ -3093,7 +3107,8 @@ mac80211_setup_vif() {
 			else
 				freq_list=$(get_sta_freq_list "$phy" "$radio" "$band_name")
 			fi
-			mac80211_setup_supplicant || failed=1
+			mac80211_setup_supplicant "" "$sta_htmode" \
+				"$sta_htmode_configured" || failed=1
 		;;
 		monitor)
 			mac80211_setup_monitor
