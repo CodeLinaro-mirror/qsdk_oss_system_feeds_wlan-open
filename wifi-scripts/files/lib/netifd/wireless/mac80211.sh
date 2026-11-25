@@ -234,6 +234,7 @@ npca_primary_channel=
 npca_punct_bitmap=
 npca_enable=
 npca_support=
+npca_moplen=
 he_su_beamformer=
 he_su_beamformee=
 he_mu_beamformer=
@@ -438,6 +439,7 @@ ubus_call() {
 		npca_punct_bitmap \
 		npca_enable \
 		npca_support \
+		npca_moplen \
 		ccfs \
 		multiple_bssid \
 		mbssid_group_size \
@@ -499,7 +501,7 @@ ubus_call() {
 drv_mac80211_init_iface_config() {
 	hostapd_common_add_bss_config
 
-	config_add_string 'macaddr:macaddr' ifname mld
+	config_add_string 'macaddr:macaddr' ifname mld htmode
 
 	config_add_boolean wds powersave enable
 	config_add_string wds_bridge mld
@@ -840,7 +842,7 @@ mac80211_hostapd_setup_base() {
 	json_get_vars disable_eml_cap skip_uhr_extn_in_bcn skip_uhr_extn_in_probe_resp skip_uhr_extn_in_rnr discard_6g_awgn_event ccfs atfstrictsched bss_load_update_period chan_util_avg_period downgrade_320mhz_opclass use_driver_vendor_addr skip_cac dcs_enable obss_snr_threshold obss_rx_snr_threshold ignorecac dcs_bw_reduction_ctrl rpt_max_phy enable_link_id mld_link_id
 	json_get_vars elr_tx elr_rx
 	json_get_vars qacs_enable acs_rank_en acs_6g_only_psc acs_wradar acsmin_dwell acsmax_dwell acs_dwelltime acs_dbgtrace acs_txpwr_opt acs_periodic_interval acs_pcac_only acs_block_chan_list dcs_channel_penalty acs_pri_sec20_penalty
-	json_get_vars npca_primary_channel npca_punct_bitmap npca_enable npca_support
+	json_get_vars npca_primary_channel npca_punct_bitmap npca_enable npca_support npca_moplen
 	json_get_vars cbs_enable cbs_resttime cbs_retrigger_time cbs_dwellrest cbs_waittime cbs_dwellsplit cbs_totaldwell cbs_csa_enable punc_eirp_thres_6ghz acs_enable_bw_downgrade
 	json_get_vars disable_auto_mbssid_tx_bss
 
@@ -1392,6 +1394,7 @@ mac80211_hostapd_setup_base() {
 			[ -n "$npca_primary_channel" ] && append base_cfg "npca_primary_channel=$npca_primary_channel" "$N"
 			[ -n "$npca_punct_bitmap" ] && append base_cfg "npca_punct_bitmap=$npca_punct_bitmap" "$N"
 			[ -n "$npca_enable" ] && append base_cfg "npca_enable=$npca_enable" "$N"
+			[ -n "$npca_moplen" ] && append base_cfg "npca_moplen=$npca_moplen" "$N"
 		fi
 
 		if [ "$band" = "6g" ]; then
@@ -3008,6 +3011,8 @@ wpa_supplicant_start() {
 
 mac80211_setup_supplicant() {
 	local enable=$1
+	local supp_htmode="${2:-$htmode}"
+	local supp_htmode_configured="${3:-0}"
 	local add_sp=0
 	local fetched_CSwOpts
 
@@ -3024,7 +3029,9 @@ mac80211_setup_supplicant() {
 	[ "$auto_channel" -gt 0 ] && channel=0
 
 	if [ "$mode" = "sta" ]; then
-		wpa_supplicant_add_network "$ifname" "$athnewind" "$rptr_mgr_mode" "$channel" "$is_uplink_csa" "$CSwOpts" "$force_bw"
+		wpa_supplicant_add_network "$ifname" "$athnewind" "$rptr_mgr_mode" \
+			"$channel" "$is_uplink_csa" "$CSwOpts" "$supp_htmode" \
+			"$force_bw" "$supp_htmode_configured"
 	else
 		wpa_supplicant_add_network "$ifname" "$freq" "$htmode" "$hostapd_noscan" "$ru_punct_bitmap" "$disable_csa_dfs" "$ccfs"
 	fi
@@ -3079,6 +3086,16 @@ mac80211_setup_vif() {
 			fi
 		;;
 		sta)
+			local sta_htmode=""
+			local sta_htmode_configured=0
+
+			json_get_var sta_htmode htmode
+			if [ -n "$sta_htmode" ]; then
+				sta_htmode_configured=1
+			else
+				sta_htmode="$htmode"
+			fi
+
 			if [ -n "$mld" ]; then
 				for value in $_sta_radios
 				do
@@ -3090,7 +3107,8 @@ mac80211_setup_vif() {
 			else
 				freq_list=$(get_sta_freq_list "$phy" "$radio" "$band_name")
 			fi
-			mac80211_setup_supplicant || failed=1
+			mac80211_setup_supplicant "" "$sta_htmode" \
+				"$sta_htmode_configured" || failed=1
 		;;
 		monitor)
 			mac80211_setup_monitor

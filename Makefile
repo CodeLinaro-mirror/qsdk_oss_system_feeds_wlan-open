@@ -10,6 +10,19 @@ include $(INCLUDE_DIR)/kernel.mk
 
 include mac80211_package.mk
 
+ifeq ($(BUILD_VARIANT),noextns)
+NOEXTNS_PACKAGE_SELECTIONS:= \
+	$(CONFIG_PACKAGE_kmod-ath12k-noextns) \
+	$(CONFIG_PACKAGE_kmod-cfg80211-noextns) \
+	$(CONFIG_PACKAGE_kmod-mac80211-noextns)
+ifneq ($(filter m,$(NOEXTNS_PACKAGE_SELECTIONS)),)
+ifeq ($(filter y,$(NOEXTNS_PACKAGE_SELECTIONS)),)
+# Keep IPK-only noextns packages out of the shared root staging directory.
+STAGING_DIR_ROOT:=$(STAGING_DIR)/root-$(BOARD)-noextns-ipks
+endif
+endif
+endif
+
 PKG_NAME:=$(MAC80211_PKG_NAME)
 
 PKG_VERSION:=6.6.15
@@ -146,7 +159,6 @@ endef
 define KernelPackage/cfg80211-noextns
   $(call KernelPackage/mac80211/Default)
   TITLE:=cfg80211 - wireless configuration API (no QCN extn)
-  STAGING_SKIP:=$(if $(filter m,$(CONFIG_PACKAGE_kmod-cfg80211-noextns)),y)
   DEPENDS+= +iw-full +iwinfo +!USE_PRPLMESH_WHM:wifi-scripts +wireless-regdb +USE_RFKILL:kmod-rfkill
   DEPENDS+= +PACKAGE_kmod-qca-debug-uio:kmod-qca-debug-uio
   ABI_VERSION:=$(PKG_VERSION)-$(PKG_RELEASE)
@@ -314,7 +326,6 @@ endef
 define KernelPackage/mac80211-noextns
   $(call KernelPackage/mac80211/Default)
   TITLE:=Linux 802.11 Wireless Networking Stack (no QCN extn)
-  STAGING_SKIP:=$(if $(filter m,$(CONFIG_PACKAGE_kmod-mac80211-noextns)),y)
   # +kmod-crypto-cmac is a runtime only dependency of net/mac80211/aes_cmac.c
 ifeq (y, $(filter y, $(CONFIG_TARGET_echo) $(CONFIG_TARGET_sdx85)))
   DEPENDS+= +kmod-cfg80211-noextns +kmod-crypto-cmac +kmod-crypto-ccm +kmod-crypto-gcm +hostapd-common
