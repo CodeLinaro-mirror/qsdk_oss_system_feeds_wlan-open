@@ -1263,7 +1263,10 @@ hostapd_set_bss_options() {
 	local auth_algs="$(((auth_mode_shared << 1) | auth_mode_open))"
 	append bss_conf "auth_algs=${auth_algs:-1}" "$N"
 	append bss_conf "wpa=$wpa" "$N"
-	if [ "$control_frame_prot" = "1" ]; then
+	local needs_gcmp256=0
+	echo "$security_profiles" | grep -qwE "16|17|18|19" && needs_gcmp256=1
+	[ "$control_frame_prot" = "1" ] && needs_gcmp256=1
+	if [ "$needs_gcmp256" = "1" ]; then
 		if ! echo "$wpa_pairwise" | grep -qw "GCMP-256"; then
 			wpa_pairwise="${wpa_pairwise:+$wpa_pairwise }GCMP-256"
 		fi
