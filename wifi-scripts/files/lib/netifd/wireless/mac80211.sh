@@ -1453,6 +1453,7 @@ mac80211_hostapd_setup_base() {
 	[ "$use_driver_vendor_addr" = "1" ] && append base_cfg "use_driver_vendor_addr=1" "$N"
 	[ "$rpt_max_phy" = "1" ] && append base_cfg "rpt_max_phy=1" "$N"
 	config_get athnewind mac80211 athnewind
+	[ "$is_extap_repeater" = "1" ] && athnewind=1
 	[ -n "$athnewind" ] && append base_cfg "athnewind=$athnewind" "$N"
 
 	config_get same_ssid_disable mac80211 same_ssid_disable
@@ -3018,6 +3019,7 @@ mac80211_setup_supplicant() {
 
 	wpa_supplicant_prepare_interface "$ifname" nl80211 || return 1
 	config_get athnewind mac80211 athnewind 0
+	[ "$is_extap_repeater" = "1" ] && athnewind=1
 	config_get rptr_mgr_mode mac80211 rptr_mgr_mode 1
 	config_get fetched_CSwOpts "$device" CSwOpts
 	if [ -n "$fetched_CSwOpts" ]; then
@@ -3229,6 +3231,7 @@ mac80211_has_enabled_vap() {
 
 # Global repeater flag: set to 1 if any enabled radio has both AP and STA VAPs
 is_repeater=0
+is_extap_repeater=0
 
 # Global same_ssid flag: set to 1 if repeater has AP and STA with same SSID
 same_ssid_repeater=0
@@ -3257,6 +3260,7 @@ mac80211_update_is_repeater_flag() {
 		dev="$section"
 		local ap=0
 		local sta=0
+		local sta_extap=0
 		local ap_ssid=""
 		local sta_ssid=""
 
@@ -3280,8 +3284,7 @@ mac80211_update_is_repeater_flag() {
 					;;
 				sta)
 					config_get extap "$iface" extap 0
-					# Skip STA VAPs with ExtAP enabled from repeater detection
-					[ "$extap" -eq 1 ] && return 0
+					[ "$extap" -eq 1 ] && sta_extap=1
 					sta=1
 					sta_ssid="$ssid"
 					;;
@@ -3292,6 +3295,7 @@ mac80211_update_is_repeater_flag() {
 
 		if [ "$ap" -eq 1 ] && [ "$sta" -eq 1 ]; then
 			is_repeater=1
+			[ "$sta_extap" = "1" ] && is_extap_repeater=1
 
 			# Check if SSIDs match
 			if [ -n "$ap_ssid" ] && [ -n "$sta_ssid" ] && [ "$ap_ssid" = "$sta_ssid" ]; then
@@ -3678,6 +3682,7 @@ drv_mac80211_setup() {
 	if mac80211_is_last_enabled_radio && [ "$is_repeater" = "1" ]; then
 		config_get rptr_mgr_mode mac80211 rptr_mgr_mode 1
 		config_get athnewind mac80211 athnewind 0
+		[ "$is_extap_repeater" = "1" ] && athnewind=1
 		if [ "$rptr_mgr_mode" -eq 2 ]; then
 			if ! pgrep -x rptr-mgr >/dev/null 2>&1; then
 				sh /lib/wifi/rptr_mgr.sh $is_skip_cac $rptr_mgr_mode $athnewind
