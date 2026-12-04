@@ -3728,6 +3728,11 @@ drv_mac80211_teardown() {
 		return 1
 	}
 
+	mac80211_accept_cmd || {
+		echo "ath12k bypass/SSR in progress; deferring teardown" > /dev/console
+		return 1
+	}
+
 	mac80211_set_suffix
 	mac80211_reclaim_all_vif_macs
 	mac80211_reset_config "$phy"
