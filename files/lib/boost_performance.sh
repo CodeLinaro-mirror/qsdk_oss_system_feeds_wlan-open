@@ -61,6 +61,7 @@ disable_stats_n_qdss_trace() {
 	done
 
 	#Disable Global dp stats
+	echo 1 > /sys/kernel/debug/ieee80211/phy00/dp_stats_mask
 	echo 0 > /sys/kernel/debug/ieee80211/phy00/dp_stats_mask
 }
 
