@@ -4,7 +4,8 @@
 #SPDX-License-Identifier: ISC
 
 START=98
-STOP=02
+# K89: after the Wi-Fi daemons stop, before netifd (network STOP=90).
+STOP=89
 
 regenerate_wireless_defaults()
 {
@@ -83,4 +84,15 @@ boot()
 	done
 
 	regenerate_wireless_defaults
+}
+
+# Unload the driver on shutdown/reboot so the IPA/DP teardown runs while
+# the PCIe link is still up.
+stop()
+{
+	grep -q '^ath12k_wifi8 ' /proc/modules || return 0
+	grep -q '^qca_wifi_nss_plugins ' /proc/modules && \
+		/sbin/rmmod qca-wifi-nss-plugins
+	/sbin/rmmod ath12k_wifi8
+	return 0
 }

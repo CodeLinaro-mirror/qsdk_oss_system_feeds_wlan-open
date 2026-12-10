@@ -522,8 +522,8 @@ hostapd_common_add_bss_config() {
 	config_add_array 'owe_groups:list(owelist)'
 	config_add_array 'pasn_groups:list(pasnlist)'
 
-	config_add_int dpp pasn pasn_noauth
-	config_add_string dpp_csign dpp_connector dpp_netaccesskey dpp_ppkey dpp_connector_sign dpp_1905_connector
+	config_add_int dpp dpp_akm pasn pasn_noauth
+	config_add_string dpp_csign dpp_connector dpp_netaccesskey dpp_ppkey dpp_pp_key dpp_connector_sign dpp_1905_connector
 	config_add_int dpp_configurator_connectivity
 	config_add_string dpp_controller
 	config_add_int dpp_map
@@ -1896,26 +1896,44 @@ hostapd_set_log_options() {
 	return 0
 }
 
+hostapd_dpp_start_monitor() {
+	local monitor_iface="$1"
+	local existing_pid=
+
+	# A monitor is already attached to this iface; leave it running
+	# rather than stacking a duplicate on reconfig/restart.
+	existing_pid=$(pgrep -f "hostapd_cli -i $monitor_iface .*dpp-hostapd-event-update")
+	if [ -n "$existing_pid" ]; then
+		return 0
+	fi
+	/usr/sbin/hostapd_cli -i "$monitor_iface" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+}
+
 hostapd_dpp_action() {
 	local ifnames="$1"
 	local iface_name=
 	local current_ifaces=
 	local ifname_iter=
-	local script_started=0
+	local script_started=
 
 	for iface_name in $ifnames
 	do
+		# Reset per interface: an MLD iface sets this when its links
+		# are found; a following non-MLD iface still needs the fallback.
+		script_started=0
 		current_ifaces=$(/usr/sbin/hostapd_cli -i $iface_name interface)
 		for ifname_iter in $current_ifaces
 		do
+			# Each MLD link BSS has its own ctrl socket and emits DPP
+			# events only there, so a monitor is needed on every link.
 			if [[ "$ifname_iter" == *"$iface_name"_link* ]]; then
-				/usr/sbin/hostapd_cli -i "$ifname_iter" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+				hostapd_dpp_start_monitor "$ifname_iter"
 				script_started=1
 			fi
 		done
 
 		if [ $script_started -ne 1 ]; then
-			/usr/sbin/hostapd_cli -i "$iface_name" -p /var/run/hostapd -a /lib/netifd/dpp-hostapd-event-update -B
+			hostapd_dpp_start_monitor "$iface_name"
 		fi
 	done
 }
@@ -2103,7 +2121,7 @@ wpa_supplicant_add_network() {
 		ieee80211w ieee80211r fils ocv \
 		multi_ap \
 		multi_ap_profile \
-		default_disabled dpp \
+		default_disabled dpp dpp_akm \
 		ppe_vp \
 		ssid_protection \
 		extap extap_max_clients \
@@ -2120,7 +2138,7 @@ wpa_supplicant_add_network() {
 	json_get_values security_profiles security_profiles
 
 	case "$auth_type" in
-		sae*|ft-sae*|owe|eap2|eap192|eap-eap192)
+		sae*|ft-sae*|owe|dpp|eap2|eap192|eap-eap192)
 			set_default ieee80211w 2
 		;;
 		psk-sae|psk-sae-sae-ext-key)
@@ -2259,7 +2277,7 @@ wpa_supplicant_add_network() {
 
 	case "$auth_type" in
 		none) ;;
-		owe)
+		owe|dpp)
 			hostapd_append_wpa_key_mgmt
 			key_mgmt="$wpa_key_mgmt"
 		;;
@@ -2279,6 +2297,21 @@ wpa_supplicant_add_network() {
 			fi
 
 			[[ "$auth_type" == *sae* ]] && set_default saepwe "sae_pwe=2"
+			# dpp_akm is set by dpp-supplicant-event-update when the
+			# provisioned AKM includes DPP (e.g. dpp+psk+sae). Keep the
+			# same order it uses: DPP, SAE variants, then the rest.
+			if [ "$_w_mode" = "sta" ] && [ "${dpp_akm:-0}" -eq 1 ]; then
+				local akm sae_akms= other_akms=
+				for akm in $wpa_key_mgmt; do
+					case "$akm" in
+						*SAE*) append sae_akms "$akm" ;;
+						*) append other_akms "$akm" ;;
+					esac
+				done
+				wpa_key_mgmt="DPP"
+				[ -n "$sae_akms" ] && append wpa_key_mgmt "$sae_akms"
+				[ -n "$other_akms" ] && append wpa_key_mgmt "$other_akms"
+			fi
 			key_mgmt="$wpa_key_mgmt"
 
 			if [ "$_w_mode" = "mesh" ] || [ "$auth_type" = "sae" ] || \
@@ -2509,13 +2542,17 @@ wpa_supplicant_add_network() {
 
 	if [ "${dpp}" -eq 1 ]; then
 		json_get_vars \
-			dpp_csign dpp_connector dpp_netaccesskey dpp_ppkey\
+			dpp_csign dpp_connector dpp_netaccesskey dpp_ppkey dpp_pp_key \
 			dpp_connector_sign
+
+		# wpa_supplicant's network field is dpp_pp_key (also what
+		# dpp-supplicant-event-update stores in UCI); accept dpp_ppkey too
+		[ -z "$dpp_pp_key" ] && dpp_pp_key="$dpp_ppkey"
 
 		[ -n "$dpp_csign" ] && append network_data "dpp_csign=$dpp_csign" "$N$T"
 		[ -n "$dpp_connector" ] && append network_data "dpp_connector=\"$dpp_connector\"" "$N$T"
 		[ -n "$dpp_netaccesskey" ] && append network_data "dpp_netaccesskey=$dpp_netaccesskey" "$N$T"
-		[ -n "$dpp_ppkey" ] && append network_data "dpp_ppkey=$dpp_ppkey" "$N$T"
+		[ -n "$dpp_pp_key" ] && append network_data "dpp_pp_key=$dpp_pp_key" "$N$T"
 		[ -n "$dpp_connector_sign" ] && append network_data "dpp_connector_sign=$dpp_connector_sign" "$N$T"
 		update_config="update_config=1"
 

@@ -19,7 +19,11 @@ ifeq ($(DUMP)$(PKG_VERSION),)
   PKG_VERSION:=$(shell git ls-remote $(PKG_SOURCE_URL) $(PKG_BRANCH) | cut -b -7)
 endif
 
+ifeq ($(CONFIG_TARGET_echo_cpe),y)
+PKG_BUILD_DEPENDS := qca-nss-ecm
+else
 PKG_BUILD_DEPENDS :=
+endif
 MAKE_OPTS:=
 
 include $(INCLUDE_DIR)/package.mk
@@ -30,7 +34,7 @@ define KernelPackage/qca-wifi-nss-plugins
  SUBMENU:=Network Devices
  TITLE:=Wifi Plugin module
 ifeq ($(CONFIG_TARGET_echo_cpe),y)
- DEPENDS:=+PACKAGE_kmod-ath12k:kmod-ath12k
+ DEPENDS:=+kmod-qca-nss-ecm-premium +PACKAGE_kmod-ath12k:kmod-ath12k
 else
  DEPENDS:=+kmod-qca-nss-ecm +kmod-qca-nss-ppe \
 	  +PACKAGE_kmod-qca-wifi-unified-profile:kmod-qca-wifi \
@@ -60,6 +64,8 @@ endif
 
 ifeq ($(CONFIG_TARGET_echo_cpe),y)
 MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_IPA_FSE=y
+MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_ECM_FSE=y
+MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_ECM_WIFI_CLASSIFIER=y
 else
 MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_ECM_EMESH=y
 MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_ECM_FSE=y
@@ -69,6 +75,13 @@ MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_MSCS=y
 MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_PPE=y
 MAKE_OPTS+=QCA_WIFI_NSS_PLUGINS_PPEDS=y
 EXTRA_CFLAGS+= -Wall -Werror
+endif
+
+ifeq ($(CONFIG_TARGET_echo_cpe),y)
+define Build/AppendEcmIncludes
+	echo "ccflags-y += -I$(STAGING_DIR)/usr/include/qca-nss-ecm" >> $(PKG_BUILD_DIR)/Makefile
+endef
+Hooks/Prepare/Post += Build/AppendEcmIncludes
 endif
 
 define Build/Compile

@@ -46,6 +46,11 @@ PKG_BUILD_ID:=1
 
 PKG_BUILD_DIR:=$(MAC80211_PKG_BUILD_DIR)/backports$(if $(filter noextns,$(BUILD_VARIANT)),-noextns,)-6.1-$(MAC80211_PKG_KERNEL_VERSION)
 PKG_BUILD_PARALLEL:=1
+PKG_BUILD_DEPENDS += python3/host
+PKG_FILE_DEPENDS += $(CURDIR)/nl80211-manifest
+
+NL80211_MANIFEST_DIR:=$(CURDIR)/nl80211-manifest
+NL80211_MANIFEST_OUTPUT:=$(PKG_BUILD_DIR)/nl80211_defs.json
 
 PKG_BUILD_DEPENDS += PACKAGE_hostapd-openssl:hostapd
 
@@ -191,6 +196,9 @@ endef
 
 define KernelPackage/cfg80211/install
 	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_DIR) $(1)/usr/share/nl80211
+	$(INSTALL_DATA) $(NL80211_MANIFEST_OUTPUT) \
+		$(1)/usr/share/nl80211/nl80211_defs.json
 	$(INSTALL_DIR) $(1)/lib/wifi $(1)/etc/hotplug.d/ieee80211
 	$(INSTALL_DIR) $(1)/lib/wifi $(1)/etc/hotplug.d/devcoredump
 	$(INSTALL_DIR) $(1)/lib/wifi $(1)/lib/netifd/wireless
@@ -723,6 +731,20 @@ else
 	$(MAKE) $(MAKE_OPTS) allnoconfig
 endif
 	$(call Build/Compile/kmod)
+ifneq ($(CONFIG_PACKAGE_kmod-cfg80211),)
+	$(STAGING_DIR_HOST)/bin/python3 $(NL80211_MANIFEST_DIR)/generate.py \
+		--config $(NL80211_MANIFEST_DIR)/config.json \
+		--nl80211-header $(PKG_BUILD_DIR)/include/uapi/linux/nl80211.h \
+		--upstream-nl80211-header $(LINUX_DIR)/include/uapi/linux/nl80211.h \
+		--vendor-header QCA=$(PKG_BUILD_DIR)/drivers/net/wireless/ath/ath12k/qca-vendor.h \
+		--cc "$(TARGET_CC_NOCACHE)" \
+		--cpp-flag=-I$(PKG_BUILD_DIR)/include/uapi \
+		--cpp-flag=-I$(PKG_BUILD_DIR)/include \
+		--cpp-flag=-I$(STAGING_DIR)/usr/include \
+		--build-config $(PKG_BUILD_DIR)/.config \
+		--work-dir $(PKG_BUILD_DIR) \
+		--output $(NL80211_MANIFEST_OUTPUT)
+endif
 endef
 
 define Build/InstallDev
