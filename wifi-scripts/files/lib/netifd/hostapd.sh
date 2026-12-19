@@ -355,7 +355,7 @@ hostapd_common_add_bss_config() {
 	config_add_boolean wds wmm uapsd hidden utf8_ssid ppsk
 
 	config_add_int rssi_reject_assoc_rssi rssi_reject_assoc_timeout rssi_deauth_grace_samples
-	config_add_int maxassoc max_inactivity
+	config_add_int maxassoc max_inactivity ext_capa_max_msdu_amsdu
 	config_add_boolean disassoc_low_ack isolate short_preamble skip_inactivity_poll skip_disconnect
 
 	config_add_int \
@@ -858,10 +858,12 @@ hostapd_set_bss_options() {
 	local bss_conf bss_md5sum ft_key
 	local action_policy_var action_policy_val
 	local wep_rekey wpa_group_rekey wpa_pair_rekey wpa_master_rekey wpa_key_mgmt
+	local ext_capa=
+	local ext_capa_mask="000000000000008001000000000000"
 
 	json_get_vars \
 		wep_rekey wpa_group_rekey wpa_pair_rekey wpa_master_rekey wpa_strict_rekey \
-		wpa_disable_eapol_key_retries tdls_prohibit \
+		wpa_disable_eapol_key_retries tdls_prohibit ext_capa_max_msdu_amsdu \
 		maxassoc max_inactivity disassoc_low_ack isolate auth_cache \
 		wps_pushbutton wps_label ext_registrar wps_pbc_in_m1 wps_ap_setup_locked \
 		wps_independent wps_device_type wps_device_name wps_manufacturer wps_pin \
@@ -965,6 +967,21 @@ hostapd_set_bss_options() {
 	if [ "$max_inactivity" -gt 0 ]; then
 		append bss_conf "ap_max_inactivity=$max_inactivity" "$N"
 	fi
+
+	if [ -n "$ext_capa_max_msdu_amsdu" ]; then
+		case "$ext_capa_max_msdu_amsdu" in
+			0) ext_capa="000000000000000000000000000000" ;;
+			1) ext_capa="000000000000008000000000000000" ;;
+			2) ext_capa="000000000000000001000000000000" ;;
+			3) ext_capa="000000000000008001000000000000" ;;
+			*) ext_capa="000000000000000000000000000000" ;;
+		esac
+	fi
+
+	[ -n "$ext_capa" ] && {
+		append bss_conf "ext_capa=$ext_capa" "$N"
+		append bss_conf "ext_capa_mask=$ext_capa_mask" "$N"
+	}
 
 	[ "$airtime_bss_weight" -gt 0 ] && append bss_conf "airtime_bss_weight=$airtime_bss_weight" "$N"
 	[ "$airtime_bss_limit" -gt 0 ] && append bss_conf "airtime_bss_limit=$airtime_bss_limit" "$N"
